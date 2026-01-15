@@ -1,0 +1,53 @@
+#cloud-config
+
+timezone: America/Chicago
+locale: en_US.UTF-8
+
+users:
+- name: citadel
+  groups: sudo
+  no_user_group: true
+  sudo: "ALL=(ALL) NOPASSWD:ALL"
+  homedir: /home/citadel
+  shell: /bin/bash
+  lock_passwd: false
+  plain_text_passwd: SomePasswordHere
+  ssh_authorized_keys:
+  - ssh-ed25519 AAAAC3NzaC1lZDI1NTE5A123vf45678krZlROSfhzVR6O0TI/p/rmvKx/C6MpjIjV ubuntu@ubuntu-OptiPlex-7050
+
+# Option 1 - Full installation using cURL
+package_update: true
+package_upgrade: true
+
+packages:
+  - apt-transport-https
+  - ca-certificates
+  - curl
+  - gnupg
+  - software-properties-common
+  - lsb-release
+  - unattended-upgrades
+  - python3
+  - python3-pip
+  - pipx
+
+runcmd:
+# Add keyrings for Ubuntu, Hashicorp
+  - curl -fsSL https://apt.releases.hashicorp.com/gpg | gpg --dearmor -o /usr/share/keyrings/hashicorp-archive-keyring.gpg
+  - echo "deb [arch=$(dpkg --print-architecture) signed-by=/usr/share/keyrings/hashicorp-archive-keyring.gpg] https://apt.releases.hashicorp.com $(lsb_release -cs) main" | tee /etc/apt/sources.list.d/hashicorp.list
+# Refresh libraries after repository updates
+  - apt-get update
+# Install Ansible
+  - add-apt-repository --yes --update ppa:ansible/ansible
+  - apt-get install -y ansible
+# Install Terraform
+  - apt-get install -y terraform
+# Install codeserver
+  - curl -fsSL https://code-server.dev/install.sh | sh
+  - sudo systemctl enable --now code-server@$USER
+  # By default code server listens only on 127.0.0.1
+  # the config.yaml file must be modified to all
+  # The connection string is also located in this file
+  - sed -i 's/127.0.0.1/0.0.0.0/g' ~/.config/code-server/config.yaml
+  - CODESERVERCONFIG=$(cat ~/.config/code-server/config.yaml)
+  - echo $CODESERVERCONFIG
